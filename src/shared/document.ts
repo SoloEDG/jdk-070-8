@@ -6,3 +6,15 @@ export interface Mailbox extends Pose { id: string; name: string; color: string 
 export interface Turnstile { id: string; name: string; from: number; to: number; lane: Lane; facing: Facing; key?: string }
 export interface RouteStep { from: Pose; to: Pose; action: Move; seam: boolean; message: string; delivered: string[]; spent: number }
 export interface Route { pose: Pose; delivered: string[]; spent: number; history: RouteStep[] }
+
+export type LoggerId = 'L1' | 'L2' | 'L3'
+export type PassId = 'cw' | 'ccw'
+export type SampleAxis = 'vehicle' | 'rail'
+export interface TiltSample {
+  segmentId: string
+  pass: PassId
+  logger: LoggerId
+  axis: SampleAxis
+  reading: number
+  cell: Pose
+}

@@ -2,6 +2,22 @@ import type {Pose, RouteStep} from '../../../shared/document'
 import {boxes, columns, gates} from '../model/map'
 import {project, type Point} from './projection'
 
+export interface MapOverlayCell {
+  column: number
+  lane: number
+  verdict: string
+  closed: boolean
+  segmentId: string
+}
+
+const verdictColors: Record<string, string> = {
+  loose: '#ff8a73',
+  ambiguous: '#ffd166',
+  bias: '#8ab6ff',
+  firm: '#7fd6a8',
+  holdout: '#c9a7f5',
+}
+
 function polygon(ctx:CanvasRenderingContext2D,points:Point[],color:string) {
   ctx.beginPath()
   points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y))
@@ -13,7 +29,7 @@ function polygon(ctx:CanvasRenderingContext2D,points:Point[],color:string) {
   ctx.stroke()
 }
 
-export function drawBand(ctx:CanvasRenderingContext2D,pose:Pose,route:RouteStep[],delivered:string[],angle:number) {
+export function drawBand(ctx:CanvasRenderingContext2D,pose:Pose,route:RouteStep[],delivered:string[],angle:number,overlay:MapOverlayCell[]=[],focusColumn:number|null=null) {
   ctx.clearRect(0,0,880,490)
   const at = (column:number,cross:number)=>project(column,cross,columns,angle)
   const mesh = Array.from({length:144},(_,index)=>{
@@ -46,5 +62,34 @@ export function drawBand(ctx:CanvasRenderingContext2D,pose:Pose,route:RouteStep[
   }
   for(const box of boxes) pin(routeAt(box),delivered.includes(box.id)?'✓':box.id,box.color)
   for(const gate of gates) pin(at(gate.to,gate.lane*.45),'›','#aaccfa')
+  for (const cell of overlay) {
+    const center = at(cell.column + .5, cell.lane * .45)
+    const color = verdictColors[cell.verdict] ?? '#ffffff'
+    const focused = focusColumn === cell.column
+    ctx.beginPath()
+    ctx.arc(center.x, center.y, focused ? 11 : 8, 0, Math.PI * 2)
+    ctx.fillStyle = color
+    ctx.globalAlpha = cell.closed ? .95 : .82
+    ctx.fill()
+    ctx.globalAlpha = 1
+    ctx.lineWidth = cell.closed ? 2.6 : 1.4
+    ctx.strokeStyle = cell.closed ? '#ff4d4d' : '#13203a'
+    ctx.stroke()
+    if (cell.closed) {
+      ctx.strokeStyle = '#ff4d4d'
+      ctx.lineWidth = 1.6
+      ctx.beginPath()
+      ctx.moveTo(center.x - 5, center.y - 5)
+      ctx.lineTo(center.x + 5, center.y + 5)
+      ctx.moveTo(center.x + 5, center.y - 5)
+      ctx.lineTo(center.x - 5, center.y + 5)
+      ctx.stroke()
+    }
+    ctx.fillStyle = '#eef3ff'
+    ctx.font = 'bold 9px monospace'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'bottom'
+    ctx.fillText(cell.segmentId, center.x, center.y - 11)
+  }
   pin(routeAt(pose),pose.facing===1?'▲':'▼','#b5f6da')
 }
